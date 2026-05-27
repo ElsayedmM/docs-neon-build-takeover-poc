@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Subdomain Takeover PoC &mdash; docs.neon.build</title>
+<style>
+  body { font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+         max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1f2328; }
+  h1 { font-size: 1.6rem; border-bottom: 1px solid #d0d7de; padding-bottom: .4rem; }
+  h2 { font-size: 1.15rem; margin-top: 1.8rem; }
+  code, pre { font: 13px/1.5 "SFMono-Regular", Consolas, monospace; }
+  pre { background: #f6f8fa; border: 1px solid #d0d7de; border-radius: 6px;
+        padding: .8rem 1rem; overflow-x: auto; }
+  .meta { background: #fff8c5; border: 1px solid #d4a72c; border-radius: 6px;
+          padding: .8rem 1rem; }
+  .meta strong { color: #7d4e00; }
+  footer { color: #57606a; font-size: 13px; margin-top: 2rem; border-top: 1px solid #d0d7de; padding-top: 1rem; }
+</style>
+</head>
+<body>
+
+<div class="meta">
+  <strong>Security Proof of Concept &mdash; not the real docs.neon.build site.</strong><br>
+  If you are from the Neon / Lakebase / Databricks security team and reached this page
+  by visiting <code>https://docs.neon.build/</code>, this is the confirmation that the
+  subdomain is currently hijackable via GitHub Pages.
+</div>
+
+<h1>Subdomain Takeover &mdash; docs.neon.build</h1>
+
+<table>
+  <tr><td><strong>Domain</strong></td><td><code>docs.neon.build</code></td></tr>
+  <tr><td><strong>Vulnerability</strong></td><td>Dangling GitHub Pages CNAME &rarr; subdomain takeover</td></tr>
+  <tr><td><strong>Reporter</strong></td><td>masterm1 (HackerOne)</td></tr>
+  <tr><td><strong>Identification header used during testing</strong></td><td><code>X-Bug-Bounty: HackerOne-masterm1</code></td></tr>
+  <tr><td><strong>Date of PoC</strong></td><td>2026-05-27</td></tr>
+</table>
+
+<h2>DNS chain</h2>
+<pre>docs.neon.build                    CNAME  docs.lakebase.dev.databricks.com
+docs.lakebase.dev.databricks.com   CNAME  databricks-eng.github.io
+databricks-eng.github.io           A      185.199.108.153
+                                          185.199.109.153
+                                          185.199.110.153
+                                          185.199.111.153   (GitHub Pages CDN)</pre>
+
+<h2>Pre-PoC response</h2>
+<p>Before claiming this subdomain, an HTTPS request to
+<code>https://docs.neon.build/</code> returned GitHub Pages' canonical
+"unclaimed site" 404 page:</p>
+<pre>HTTP/2 404 Not Found
+Server: GitHub.com
+Content-Type: text/html; charset=utf-8
+
+&lt;title&gt;Site not found &middot; GitHub Pages&lt;/title&gt;
+...
+&lt;p&gt;&lt;strong&gt;There isn't a GitHub Pages site here.&lt;/strong&gt;&lt;/p&gt;</pre>
+
+<h2>How this page is served</h2>
+<p>This page lives in a benign public GitHub repository that contains a
+<code>CNAME</code> file with the exact value <code>docs.neon.build</code>.
+Because no other GitHub organization had claimed that subdomain, GitHub
+Pages happily routes traffic for <code>docs.neon.build</code> to this
+repository's content. The fact that you can read this HTML under the
+official Neon subdomain demonstrates the takeover.</p>
+
+<h2>Impact</h2>
+<ul>
+  <li><strong>Phishing</strong> under a trusted Neon / Lakebase subdomain
+      (users see a valid TLS certificate for <code>docs.neon.build</code>).</li>
+  <li><strong>Cookie theft</strong> if any cookies are scoped to
+      <code>.neon.build</code> with <code>Domain=.neon.build</code>.</li>
+  <li><strong>OAuth / OIDC redirect-URI hijack</strong> if any client
+      registration accepts an arbitrary <code>*.neon.build</code> redirect_uri.</li>
+  <li><strong>Brand and customer-trust damage</strong> &mdash; documentation is a
+      high-traffic, high-trust surface.</li>
+</ul>
+
+<h2>Suggested remediation</h2>
+<ol>
+  <li>Remove the <code>docs.neon.build</code> CNAME from the Neon DNS zone, OR</li>
+  <li>Verify <code>neon.build</code> as a custom domain under a Neon-controlled
+      GitHub organization (which prevents any other GitHub account from claiming
+      subdomains of <code>neon.build</code>), AND</li>
+  <li>Coordinate with Databricks so that
+      <code>docs.lakebase.dev.databricks.com</code> points to a properly claimed
+      GitHub Pages site that serves the intended documentation.</li>
+</ol>
+
+<footer>
+  This PoC repository will be deleted by the reporter as soon as the affected
+  team confirms receipt. No malicious content has been served. All testing was
+  performed with the <code>X-Bug-Bounty: HackerOne-masterm1</code> identification
+  header per HackerOne good-faith research conventions.
+</footer>
+
+</body>
+</html>
